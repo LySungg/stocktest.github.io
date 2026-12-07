@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NEON STOCK MANAGEMENT</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Background Grid & Particle Canvas -->
+  <div class="cyber-grid-bg"></div>
+  <canvas id="particleCanvas"></canvas>
+
+  <!-- SPLASH / INTRO SCREEN -->
+  <div id="splashScreen" class="splash-screen">
+    <div class="splash-content">
+      <div class="logo-ring" id="enterDashboardBtn" title="ចុចដើម្បីចូលទៅកាន់ប្រព័ន្ធ">
+        <div class="ring-orbit ring-1"></div>
+        <div class="ring-orbit ring-2"></div>
+        <img src="logo.png" alt="LOGO" class="splash-logo" onerror="this.style.display='none'; document.getElementById('fallbackLogo').style.display='flex';">
+        <div id="fallbackLogo" class="fallback-logo" style="display:none;">NEON<span>STOCK</span></div>
+      </div>
+      <h1 class="splash-title">NEON STOCK SYSTEM</h1>
+      <p class="splash-subtitle">ចុចលើ LOGO ដើម្បីចូលទៅកាន់ Stock Dashboard</p>
+      <div class="pulse-bar"></div>
+    </div>
+  </div>
+
+  <!-- MAIN APPLICATION WRAPPER -->
+  <div id="appWrapper" class="app-wrapper hidden">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="brand" id="backToSplash" title="ត្រឡប់ទៅផ្ទាំង Logo">
+        <img src="logo.png" alt="Logo" class="nav-logo" onerror="this.style.display='none'">
+        <h2>NEON<span>STOCK</span></h2>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-target="dashboardView">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          <span>Dashboard</span>
+        </button>
+
+        <button class="nav-item" data-target="productView">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+          <span>Product (ស្តុកទំនិញ)</span>
+        </button>
+
+        <button class="nav-item" data-target="projectView">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20h20"/><path d="M5 20V8l7-4 7 4v12"/><path d="M9 20v-6h6v6"/></svg>
+          <span>Project (ការដ្ឋាន)</span>
+        </button>
+
+        <button class="nav-item" data-target="memberView">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Member (សមាជិក)</span>
+        </button>
+
+        <button class="nav-item" data-target="settingView">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Setting (ការកំណត់)</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sys-badge">● CORE v2.6 READY</div>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main">
+      <header class="top-header">
+        <div>
+          <h1 id="pageTitle">Stock Dashboard</h1>
+          <p id="systemSubtitle">ប្រព័ន្ធគ្រប់គ្រងស្តុកទំនិញ និងការដ្ឋាន</p>
+        </div>
+        <div class="header-right">
+          <span class="status">● SYSTEM ONLINE</span>
+        </div>
+      </header>
+
+      <!-- ================= 1. DASHBOARD VIEW ================= -->
+      <div id="dashboardView" class="view-section active">
+        <section class="stats">
+          <div class="stat-card cyan-glow">
+            <p>ទំនិញសរុប (ប្រភេទ)</p>
+            <h2 id="totalProducts">0</h2>
+          </div>
+          <div class="stat-card green-glow">
+            <p>ចំនួនស្តុកសរុបក្នុងឃ្លាំង</p>
+            <h2 id="totalStock">0</h2>
+          </div>
+          <div class="stat-card red-glow">
+            <p>ស្តុកជិតអស់ (&le; <span id="lowStockThresholdLabel">3</span>)</p>
+            <h2 id="lowStock">0</h2>
+          </div>
+          <div class="stat-card gold-glow">
+            <p>គម្រោង / ការដ្ឋានសកម្ម</p>
+            <h2 id="totalProjects">0</h2>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2>📊 សកម្មភាពដកចេញ / បង្វិលចូលស្តុកថ្មីៗ (Auto Log)</h2>
+            <button class="btn-outline btn-sm" onclick="clearLogs()">សម្អាតប្រវត្តិ</button>
+          </div>
+          <div class="table-responsive">
+            <table class="cyber-table">
+              <thead>
+                <tr>
+                  <th>ពេលវេលា</th>
+                  <th>ប្រភេទប្រតិបត្តិការ</th>
+                  <th>ឈ្មោះសម្ភារៈ</th>
+                  <th>ចំនួន</th>
+                  <th>គម្រោង / ប្រភព</th>
+                </tr>
+              </thead>
+              <tbody id="stockLogBody">
+                <tr><td colspan="5" class="empty-msg">មិនទាន់មានទិន្នន័យប្រតិបត្តិការនៅឡើយទេ</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================= 2. PRODUCT VIEW ================= -->
+      <div id="productView" class="view-section">
+        <!-- Category Manager -->
+        <section class="panel">
+          <div class="panel-header">
+            <h2>🏷️ គ្រប់គ្រងប្រភេទទំនិញ (Categories)</h2>
+          </div>
+          <form id="categoryForm" class="inline-form">
+            <input id="newCategoryName" placeholder="បញ្ចូលឈ្មោះប្រភេទទំនិញថ្មី (ឧ. សម្ភារៈជាងសំណង់, គ្រឿងអគ្គិសនី...)" required>
+            <button type="submit" class="btn-cyan">+ បន្ថែមប្រភេទ</button>
+          </form>
+          <div id="categoryTags" class="tag-list"></div>
+        </section>
+
+        <!-- Add / Edit Product Form -->
+        <section class="panel" id="addProduct">
+          <div class="panel-header">
+            <h2 id="productFormTitle">+ បន្ថែមទំនិញថ្មីចូលឃ្លាំង</h2>
+          </div>
+          <form id="productForm" class="grid-form">
+            <input type="hidden" id="editProductId">
+            <div class="form-group">
+              <label>ឈ្មោះទំនិញ *</label>
+              <input id="productName" placeholder="ឧ. ម៉ូទ័រកាត់ដែក 2400W" required>
+            </div>
+            <div class="form-group">
+              <label>ប្រភេទទំនិញ *</label>
+              <select id="productCategory" required></select>
+            </div>
+            <div class="form-group">
+              <label>ចំនួនស្តុក *</label>
+              <input id="productQuantity" type="number" min="0" placeholder="0" required>
+            </div>
+            <div class="form-group">
+              <label>រូបភាពទំនិញ</label>
+              <input id="productImage" type="file" accept="image/*">
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="saveProductBtn">ADD PRODUCT</button>
+              <button type="button" class="btn-outline hidden" id="cancelEditProductBtn">បោះបង់ការកែ</button>
+            </div>
+          </form>
+        </section>
+
+        <!-- Product List -->
+        <section class="panel" id="products">
+          <div class="product-header">
+            <h2>📦 បញ្ជីទំនិញក្នុងឃ្លាំង</h2>
+            <div class="filter-controls">
+              <select id="filterCategorySelect">
+                <option value="ALL">គ្រប់ប្រភេទទាំងអស់</option>
+              </select>
+              <input id="searchInput" placeholder="ស្វែងរកទំនិញ...">
+            </div>
+          </div>
+          <div id="productList" class="product-grid"></div>
+        </section>
+      </div>
+
+      <!-- ================= 3. PROJECT VIEW ================= -->
+      <div id="projectView" class="view-section">
+        
+        <!-- SUB-VIEW A: LIST & RECORD FORM -->
+        <div id="projectMainSubView">
+          <!-- Record Material Usage Form -->
+          <section class="panel">
+            <div class="panel-header">
+              <h2 id="projectFormHeader">🏗️ កត់ត្រាសម្ភារៈយកទៅប្រើតាមកន្លែង / គម្រោងថ្មី</h2>
+            </div>
+
+            <div class="grid-form two-col">
+              <div class="form-group">
+                <label>ទីតាំង / កន្លែងយកទៅប្រើប្រាស់ *</label>
+                <input id="projLocation" placeholder="ឧ. ការដ្ឋានទួលគោក, គម្រោងផ្ទះវីឡា A..." required>
+              </div>
+              <div class="form-group">
+                <label>កំណត់ចំណាំ (បើមាន)</label>
+                <input id="projNote" placeholder="ឧ. យកទៅតម្លើងជាន់ទី១">
+              </div>
+            </div>
+
+            <!-- Material Picker Box -->
+            <div class="picker-box">
+              <h3>ជ្រើសរើសប្រភេទសម្ភារៈយកទៅប្រើ (ដាក់បានច្រើនមុខ)</h3>
+              <div class="picker-controls">
+                <select id="projCategoryFilter">
+                  <option value="ALL">ផ្នែកសម្ភារៈ៖ ទាំងអស់</option>
+                </select>
+                <select id="projMaterialSelect">
+                  <option value="">-- ជ្រើសរើសសម្ភារៈ --</option>
+                </select>
+                <input type="number" id="projMaterialQty" min="1" value="1" placeholder="ចំនួន">
+                <button type="button" class="btn-cyan" id="addToTempMaterialBtn">+ ថែម</button>
+              </div>
+
+              <!-- Temporary Selected Materials List -->
+              <div id="tempMaterialList" class="temp-list">
+                <p class="empty-msg">មិនទាន់មានសម្ភារៈក្នុងបញ្ជីប្រើប្រាស់នេះទេ។</p>
+              </div>
+            </div>
+
+            <div class="form-actions" style="margin-top: 16px;">
+              <button type="button" class="btn-primary" id="saveProjectRecordBtn">💾 រក្សាទុកការកត់ត្រា</button>
+              <button type="button" class="btn-outline hidden" id="cancelEditProjectBtn">បោះបង់ការកែប្រែ</button>
+            </div>
+          </section>
+
+          <!-- History & Active Projects List -->
+          <section class="panel">
+            <div class="panel-header">
+              <h2>📋 ប្រវត្តិដកសម្ភារៈចេញ / ចូលតាមគម្រោង / ការដ្ឋាន</h2>
+            </div>
+            <div id="projectListContainer" class="project-cards-grid"></div>
+          </section>
+        </div>
+
+        <!-- SUB-VIEW B: PROJECT DETAIL & EXTERNAL PURCHASE PAGE -->
+        <div id="projectDetailSubView" class="hidden">
+          <div class="detail-topbar">
+            <button class="btn-outline" id="backToProjectsBtn">← ត្រឡប់ទៅបញ្ជីគម្រោង</button>
+            <div class="detail-actions">
+              <button class="btn-gold" id="exportA4Btn">🖨️ Export ក្រដាស A4 (List Note)</button>
+            </div>
+          </div>
+
+          <section class="panel">
+            <div class="panel-header">
+              <div>
+                <h2 id="detailProjTitle">ឈ្មោះការដ្ឋាន</h2>
+                <p id="detailProjMeta" class="muted-text"></p>
+              </div>
+              <span class="badge-cyan" id="detailProjDate"></span>
+            </div>
+
+            <!-- Warehouse Materials Used in this Project -->
+            <h3 class="sub-heading">1. សម្ភារៈដកចេញពីឃ្លាំង (បង្ហាញរូបភាព និងចំនួន)</h3>
+            <div id="detailWarehouseGrid" class="product-grid"></div>
+
+            <hr class="cyber-divider">
+
+            <!-- External Purchases (Does NOT affect warehouse stock until project deleted) -->
+            <h3 class="sub-heading">2. ការទិញឥវ៉ាន់បន្ថែមពីខាងក្រៅ (មិនប៉ះពាល់ស្តុកឃ្លាំងបច្ចុប្បន្ន)</h3>
+            <p class="info-banner">ℹ️ ទំនិញទិញពីក្រៅនៅទីនេះ មិនកាត់ស្តុកឃ្លាំងទេ។ ប៉ុន្តែនៅពេល <b>លុបគម្រោងនេះ</b> ឥវ៉ាន់ទិញពីក្រៅទាំងអស់នឹងត្រូវ <b>បញ្ចូលទៅក្នុងស្តុកឃ្លាំងវិញ Auto</b>។</p>
+            
+            <form id="externalPurchaseForm" class="grid-form" style="margin-top: 12px;">
+              <div class="form-group">
+                <label>ឈ្មោះឥវ៉ាន់ទិញពីក្រៅ *</label>
+                <input id="extItemName" placeholder="ឧ. ខ្សែភ្លើង 2.5mm" required>
+              </div>
+              <div class="form-group">
+                <label>ប្រភេទសម្ភារៈ *</label>
+                <select id="extItemCategory" required></select>
+              </div>
+              <div class="form-group">
+                <label>ចំនួនទិញ *</label>
+                <input id="extItemQty" type="number" min="1" value="1" required>
+              </div>
+              <div class="form-group">
+                <label>រូបភាព (បើមាន)</label>
+                <input id="extItemImage" type="file" accept="image/*">
+              </div>
+              <div class="form-actions">
+                <button type="submit" class="btn-cyan">+ កត់ត្រាការទិញពីក្រៅ</button>
+              </div>
+            </form>
+
+            <div id="detailExternalGrid" class="product-grid" style="margin-top: 16px;"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- ================= 4. MEMBER VIEW ================= -->
+      <div id="memberView" class="view-section">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>👥 បន្ថែមសមាជិក / ជាង / អ្នកទទួលខុសត្រូវការដ្ឋាន</h2>
+          </div>
+          <form id="memberForm" class="grid-form">
+            <div class="form-group">
+              <label>ឈ្មោះសមាជិក *</label>
+              <input id="memberName" placeholder="ឧ. សុខ ដារ៉ា" required>
+            </div>
+            <div class="form-group">
+              <label>តួនាទី / ផ្នែក *</label>
+              <input id="memberRole" placeholder="ឧ. មេជាងសំណង់, អ្នកគ្រប់គ្រងឃ្លាំង" required>
+            </div>
+            <div class="form-group">
+              <label>លេខទូរស័ព្ទ</label>
+              <input id="memberPhone" placeholder="012 345 678">
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">+ បន្ថែមសមាជិក</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel">
+          <h2>បញ្ជីសមាជិកក្រុមការងារ</h2>
+          <div id="memberList" class="member-grid"></div>
+        </section>
+      </div>
+
+      <!-- ================= 5. SETTING VIEW ================= -->
+      <div id="settingView" class="view-section">
+        <section class="panel">
+          <div class="panel-header">
+            <h2>⚙️ ការកំណត់ប្រព័ន្ធ (System Settings)</h2>
+          </div>
+          <form id="settingForm" class="grid-form two-col">
+            <div class="form-group">
+              <label>ឈ្មោះប្រព័ន្ធ / ក្រុមហ៊ុន (បង្ហាញលើក្រដាស A4)</label>
+              <input id="setCompanyName" value="NEON STOCK MANAGEMENT">
+            </div>
+            <div class="form-group">
+              <label>ពាក្យស្លោក / អាសយដ្ឋាន</label>
+              <input id="setCompanySub" value="ប្រព័ន្ធគ្រប់គ្រងស្តុកទំនិញ និងសម្ភារៈការដ្ឋាន">
+            </div>
+            <div class="form-group">
+              <label>កម្រិតប្រកាសអាសន្នស្តុកជិតអស់ (Low Stock Threshold)</label>
+              <input id="setLowStock" type="number" min="1" value="3">
+            </div>
+            <div class="form-group">
+              <label>ពណ៌ភ្លើង Neon ចម្បង (Theme Accent)</label>
+              <select id="setThemeColor">
+                <option value="cyan">Cyber Cyan (#00f3ff)</option>
+                <option value="red">Neon Crimson (#ff0055)</option>
+                <option value="gold">Metallic Gold (#ffcc00)</option>
+                <option value="green">Matrix Green (#00ff88)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>ចលនា Particle Background</label>
+              <select id="setParticleToggle">
+                <option value="on">បើកដំណើរការ (ON)</option>
+                <option value="off">បិទ (OFF)</option>
+              </select>
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">💾 រក្សាទុកការកំណត់</button>
+            </div>
+          </form>
+
+          <hr class="cyber-divider">
+
+          <div class="data-management">
+            <h3>គ្រប់គ្រងទិន្នន័យ (Backup & Reset)</h3>
+            <div class="btn-row">
+              <button type="button" class="btn-cyan" id="exportJsonBtn">⬇️ ទាញយកទិន្នន័យ Backup (.JSON)</button>
+              <button type="button" class="btn-danger" id="resetAllDataBtn">⚠️ លុបទិន្នន័យទាំងអស់ (Factory Reset)</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- MODAL: VIEW & RETURN STOCK FROM PROJECT -->
+  <div id="returnStockModal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="modalProjTitle">ពិនិត្យ និងបង្វិលស្តុកចូលឃ្លាំងវិញ</h3>
+        <button class="close-modal" id="closeReturnModal">&times;</button>
+      </div>
+      <p class="muted-text" style="margin-bottom:12px;">បញ្ចូលចំនួនសម្ភារៈដែលនៅសល់ ដើម្បីបង្វិលចូលស្តុកឃ្លាំងវិញដោយស្វ័យប្រវត្តិ៖</p>
+      <div id="modalMaterialList" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- HIDDEN PRINT AREA FOR A4 EXPORT -->
+  <div id="printA4Container" class="print-only"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
