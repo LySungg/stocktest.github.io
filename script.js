@@ -1,1022 +1,777 @@
-/* ================= STATE & REAL-TIME SYNC CONFIG ================= */
-const STORAGE_KEY = 'NEON_LIQUID_STOCK_DB_V3';
-const syncChannel = new BroadcastChannel('NEON_STOCK_REALTIME_CHANNEL');
+/**
+ * Main Application Logic - Stock & Project Material Management
+ * - Splash Logo Click -> Stock Dashboard
+ * - No Prices Anywhere
+ * - Auto Deduct on Withdrawal & Auto Restore on Delete/Edit
+ * - Bulk Withdrawal List for Fast Project Allocation
+ */
 
-let appData = {
-  categories: ['សម្ភារៈជាងសំណង់', 'សម្ភារៈអគ្គិសនី', 'ឧបករណ៍ជាង'],
-  products: [
-    {
-      id: 'PRD-101',
-      name: 'ម៉ូទ័រកាត់ដែក 2400W',
-      category: 'សម្ភារៈជាងសំណង់',
-      quantity: 8,
-      image: ''
-    }
-  ],
-  projects: [],
-  members: [
-    { id: 'MEM-1', name: 'LONG Dany', role: 'អ្នកគ្រប់គ្រងគម្រោង', phone: '012 345 678' }
-  ],
-  logs: [],
-  settings: {
-    companyName: 'NEON LIQUID STOCK',
-    lowStockLimit: 5,
-    theme: 'theme-cyan',
-    particles: 'on',
-    cloudSyncUrl: ''
-  },
-  lastUpdated: Date.now()
-};
+let currentSelectedProjectId = null;
 
-let projectDraftItems = [];
-let currentDetailProjectId = null;
-
-/* ================= INITIALIZATION ================= */
+// ==========================================================================
+// 1. INITIALIZATION & SPLASH SCREEN NAVIGATION
+// ==========================================================================
 document.addEventListener('DOMContentLoaded', () => {
-  loadData();
-  initParticles();
-  applySettingsUI();
-  renderAll();
-  setupFileLabels();
-  initRealtimeListeners();
+    DataSync.load();
+    loadSettingsToForm();
+    refreshAllUI();
+
+    // Click on logo.png to enter Stock Dashboard
+    const logoTrigger = document.getElementById('logo-trigger');
+    if (logoTrigger) {
+        logoTrigger.addEventListener('click', enterStockDashboard);
+    }
 });
 
-function loadData() {
-  const saved = localStorage.getItem(STORAGE_KEY);
-  if (saved) {
-    try {
-      appData = { ...appData, ...JSON.parse(saved) };
-    } catch (e) {
-      console.error('Load error:', e);
-    }
-  }
-}
+function enterStockDashboard() {
+    const splash = document.getElementById('splash-screen');
+    const mainApp = document.getElementById('main-app');
 
-/* ================= REAL-TIME MULTI-USER SYNC ENGINE ================= */
-function saveData(broadcast = true) {
-  appData.lastUpdated = Date.now();
-  const serialized = JSON.stringify(appData);
-  localStorage.setItem(STORAGE_KEY, serialized);
-
-  if (broadcast) {
-    // 1. Instant sync across open tabs / windows on the same device
-    syncChannel.postMessage({ type: 'SYNC_UPDATE', payload: appData });
-
-    // 2. Optional Cloud Realtime Sync (Firebase REST URL) across iOS / Android / PC
-    if (appData.settings.cloudSyncUrl) {
-      pushToCloud(appData.settings.cloudSyncUrl, appData);
-    }
-  }
-
-  renderAll();
-}
-
-function initRealtimeListeners() {
-  // Listen from BroadcastChannel (Instant sub-millisecond update)
-  syncChannel.onmessage = (event) => {
-    if (event.data && event.data.type === 'SYNC_UPDATE') {
-      appData = event.data.payload;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-      applySettingsUI();
-      renderAll();
-      showSyncToast('ទិន្នន័យត្រូវបានធ្វើបច្ចុប្បន្នភាពភ្លាមៗពីអ្នកប្រើប្រាស់ផ្សេង!');
-    }
-  };
-
-  // Listen from localStorage event fallback
-  window.addEventListener('storage', (e) => {
-    if (e.key === STORAGE_KEY && e.newValue) {
-      appData = JSON.parse(e.newValue);
-      applySettingsUI();
-      renderAll();
-      showSyncToast('ទិន្នន័យត្រូវបានធ្វើបច្ចុប្បន្នភាពភ្លាមៗ!');
-    }
-  });
-
-  // Poll Cloud endpoint every 3 seconds if configured
-  setInterval(() => {
-    if (appData.settings.cloudSyncUrl) {
-      pullFromCloud(appData.settings.cloudSyncUrl);
-    }
-  }, 3000);
-}
-
-async function pushToCloud(url, data) {
-  try {
-    await fetch(url, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-  } catch (err) {
-    console.warn('Cloud push skipped:', err);
-  }
-}
-
-async function pullFromCloud(url) {
-  try {
-    const res = await fetch(url);
-    if (!res.ok) return;
-    const remoteData = await res.json();
-    if (remoteData && remoteData.lastUpdated > appData.lastUpdated) {
-      appData = remoteData;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(appData));
-      applySettingsUI();
-      renderAll();
-      showSyncToast('ទិន្នន័យថ្មីពី Cloud ត្រូវបានបង្ហាញភ្លាមៗ!');
-    }
-  } catch (err) {
-    console.warn('Cloud pull skipped:', err);
-  }
-}
-
-function showSyncToast(msg) {
-  const toast = document.getElementById('syncToast');
-  document.getElementById('syncToastText').textContent = msg;
-  toast.classList.add('show');
-  setTimeout(() => toast.classList.remove('show'), 3000);
-}
-
-function renderAll() {
-  renderDashboard();
-  renderCategories();
-  renderProducts();
-  populateProjectProductDropdown();
-  renderProjects();
-  renderMembers();
-  if (currentDetailProjectId) {
-    renderProjectDetail(currentDetailProjectId);
-  }
-}
-
-/* ================= SPLASH & NAVIGATION ================= */
-function enterSystem() {
-  document.getElementById('splashScreen').classList.add('hidden');
+    splash.classList.add('fade-out');
+    setTimeout(() => {
+        splash.classList.add('hidden');
+        mainApp.classList.remove('hidden');
+        refreshAllUI();
+    }, 550);
 }
 
 function returnToSplash() {
-  document.getElementById('splashScreen').classList.remove('hidden');
+    const splash = document.getElementById('splash-screen');
+    const mainApp = document.getElementById('main-app');
+
+    mainApp.classList.add('hidden');
+    splash.classList.remove('hidden');
+    requestAnimationFrame(() => {
+        splash.classList.remove('fade-out');
+    });
 }
 
+// ==========================================================================
+// 2. TAB NAVIGATION & UI REFRESH
+// ==========================================================================
 function switchTab(tabName) {
-  document.querySelectorAll('.tab-content').forEach(sec => sec.classList.remove('active'));
-  document.querySelectorAll('.nav-btn').forEach(btn => btn.classList.remove('active'));
+    document.querySelectorAll('.nlg-nav-item').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tabName);
+    });
 
-  document.getElementById(`tab-${tabName}`).classList.add('active');
-  document.querySelector(`.nav-btn[data-tab="${tabName}"]`).classList.add('active');
+    document.querySelectorAll('.nlg-tab-section').forEach(sec => {
+        sec.classList.remove('active');
+    });
 
-  const titles = {
-    dashboard: ['STOCK DASHBOARD', 'ប្រព័ន្ធគ្រប់គ្រងស្តុកទំនិញ និងសម្ភារៈការដ្ឋាន (REAL-TIME)'],
-    products: ['WAREHOUSE PRODUCTS', 'គ្រប់គ្រងប្រភេទ និងស្តុកទំនិញក្នុងឃ្លាំង'],
-    projects: ['PROJECT MATERIALS', 'កត់ត្រាសម្ភារៈយកទៅប្រើតាមការដ្ឋាន / គម្រោង'],
-    members: ['TEAM MEMBERS', 'គ្រប់គ្រងសមាជិក និងអ្នកទទួលខុសត្រូវ'],
-    settings: ['SYSTEM SETTINGS', 'ការកំណត់ប្រព័ន្ធ និង LIVE MULTI-USER SYNC']
-  };
+    const targetSection = document.getElementById(`tab-${tabName}`);
+    if (targetSection) targetSection.classList.add('active');
 
-  document.getElementById('pageTitle').textContent = titles[tabName][0];
-  document.getElementById('pageSubtitle').textContent = titles[tabName][1];
+    const titles = {
+        dashboard: 'Dashboard (ផ្ទាំងគ្រប់គ្រង)',
+        products: 'Product (ស្តុកទំនិញ)',
+        projects: 'Projects (ការដ្ឋាន)',
+        settings: 'Settings (ការកំណត់)'
+    };
+    document.getElementById('page-title').textContent = titles[tabName] || 'Stock Dashboard';
 
-  document.getElementById('sidebar').classList.remove('open');
-  if (tabName === 'projects') closeProjectDetail();
+    if (tabName === 'projects') {
+        closeProjectDetail();
+    }
+
+    // Close sidebar on mobile after click
+    document.querySelector('.nlg-sidebar').classList.remove('open');
+    refreshAllUI();
 }
 
 function toggleMobileSidebar() {
-  document.getElementById('sidebar').classList.toggle('open');
+    document.querySelector('.nlg-sidebar').classList.toggle('open');
 }
 
-function setViewport(mode, btn) {
-  const vp = document.getElementById('appViewport');
-  vp.className = `app-viewport mode-${mode}`;
-  document.querySelectorAll('.dev-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+function refreshAllUI() {
+    renderDashboard();
+    renderProducts();
+    renderProjects();
+    if (currentSelectedProjectId) {
+        renderProjectDetail(currentSelectedProjectId);
+    }
 }
 
-/* ================= LOGGING HELPER ================= */
-function addLog(type, text) {
-  const now = new Date();
-  const timeStr = now.toLocaleDateString('km-KH') + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  appData.logs.unshift({ type, text, time: timeStr });
-  if (appData.logs.length > 40) appData.logs.pop();
+// ==========================================================================
+// 3. DASHBOARD (LIVE STOCK MOVEMENT & LOW STOCK ITEMS)
+// ==========================================================================
+function renderDashboard() {
+    const { products, projects, movements, settings } = DataSync.state;
+    const threshold = Number(settings.lowStockThreshold) || 10;
+
+    const totalStockQty = products.reduce((sum, p) => sum + Number(p.qty || 0), 0);
+    const lowStockItems = products.filter(p => Number(p.qty) <= threshold);
+
+    // Top & Summary Counters (No Prices)
+    document.getElementById('top-total-items').textContent = products.length;
+    document.getElementById('top-total-projects').textContent = projects.length;
+    document.getElementById('dash-total-products').textContent = products.length;
+    document.getElementById('dash-total-stock-qty').textContent = totalStockQty.toLocaleString();
+    document.getElementById('dash-active-projects').textContent = projects.length;
+    document.getElementById('dash-low-stock-count').textContent = lowStockItems.length;
+
+    // Live Stock Movement Table
+    const moveTbody = document.getElementById('dash-movement-list');
+    if (movements.length === 0) {
+        moveTbody.innerHTML = `<tr><td colspan="5" class="nlg-muted-text">មិនទាន់មានប្រវត្តិចលនាស្តុកនៅឡើយទេ</td></tr>`;
+    } else {
+        moveTbody.innerHTML = movements.slice(0, 15).map(m => {
+            const isOut = m.type === 'OUT';
+            return `
+                <tr>
+                    <td style="font-size:0.8rem; color:#94a3b8;">${escapeHtml(m.time)}</td>
+                    <td><strong>${escapeHtml(m.productName)}</strong></td>
+                    <td>
+                        <span class="nlg-move-badge ${isOut ? 'nlg-move-out' : 'nlg-move-in'}">
+                            ${isOut ? '<i class="fa-solid fa-arrow-up-right-from-square"></i> ដកចេញ' : '<i class="fa-solid fa-arrow-down"></i> ចូលឃ្លាំង'}
+                        </span>
+                    </td>
+                    <td><strong>${isOut ? '-' : '+'}${m.qty}</strong></td>
+                    <td>${escapeHtml(m.target)}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    // Low Stock Alert List
+    const lowList = document.getElementById('dash-low-stock-list');
+    if (lowStockItems.length === 0) {
+        lowList.innerHTML = `<p class="nlg-muted-text">ស្តុកសម្ភារៈទាំងអស់មានចំនួនគ្រប់គ្រាន់ល្អ!</p>`;
+    } else {
+        lowList.innerHTML = lowStockItems.map(item => `
+            <div class="nlg-low-item">
+                <div class="nlg-low-item-left">
+                    <img src="${item.image || DEFAULT_PLACEHOLDER_IMG}" alt="${escapeHtml(item.name)}" class="nlg-thumb-sm">
+                    <div>
+                        <strong>${escapeHtml(item.name)}</strong>
+                        <div class="nlg-muted-text" style="font-size:0.8rem;">កូដ៖ ${escapeHtml(item.sku || 'N/A')}</div>
+                    </div>
+                </div>
+                <span class="nlg-stock-tag low" style="position:static;">នៅសល់ ${item.qty} ${escapeHtml(item.unit)}</span>
+            </div>
+        `).join('');
+    }
 }
 
-/* ================= IMAGE COMPRESSION HELPER ================= */
-function readAndCompressImage(file) {
-  return new Promise((resolve) => {
-    if (!file) return resolve('');
+// ==========================================================================
+// 4. PRODUCTS MANAGEMENT (WITH IMAGES, NO PRICES)
+// ==========================================================================
+function renderProducts() {
+    const query = (document.getElementById('product-search')?.value || '').toLowerCase().trim();
+    const threshold = Number(DataSync.state.settings.lowStockThreshold) || 10;
+    const grid = document.getElementById('products-grid');
+
+    const filtered = DataSync.state.products.filter(p =>
+        p.name.toLowerCase().includes(query) || (p.sku && p.sku.toLowerCase().includes(query))
+    );
+
+    if (filtered.length === 0) {
+        grid.innerHTML = `<div class="glass-panel nlg-panel-box">មិនមានសម្ភារៈដែលត្រូវនឹងការស្វែងរកទេ។</div>`;
+        return;
+    }
+
+    grid.innerHTML = filtered.map(p => {
+        const isLow = Number(p.qty) <= threshold;
+        return `
+            <div class="nlg-card-item glass-panel">
+                <div class="nlg-card-img-wrap">
+                    <img src="${p.image || DEFAULT_PLACEHOLDER_IMG}" alt="${escapeHtml(p.name)}">
+                    <span class="nlg-stock-tag ${isLow ? 'low' : ''}">
+                        ស្តុក៖ ${p.qty} ${escapeHtml(p.unit)}
+                    </span>
+                </div>
+                <div class="nlg-card-body">
+                    <div>
+                        <h4 class="nlg-card-title">${escapeHtml(p.name)}</h4>
+                        <p class="nlg-muted-text">កូដសម្ភារៈ៖ ${escapeHtml(p.sku || 'គ្មាន')}</p>
+                    </div>
+                    <div class="nlg-card-actions">
+                        <button class="nlg-btn-edit" style="flex:1;" onclick="openProductModal('${p.id}')">
+                            <i class="fa-solid fa-pen"></i> កែប្រែ
+                        </button>
+                        <button class="nlg-btn-danger" onclick="deleteProduct('${p.id}')">
+                            <i class="fa-solid fa-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function openProductModal(productId = null) {
+    const form = document.getElementById('product-form');
+    form.reset();
+    document.getElementById('prod-id').value = '';
+    const preview = document.getElementById('prod-img-preview');
+    const placeholder = document.getElementById('prod-img-placeholder');
+    preview.classList.add('hidden');
+    placeholder.classList.remove('hidden');
+
+    if (productId) {
+        const prod = DataSync.state.products.find(p => p.id === productId);
+        if (!prod) return;
+        document.getElementById('product-modal-title').textContent = 'កែប្រែព័ត៌មានសម្ភារៈ';
+        document.getElementById('prod-id').value = prod.id;
+        document.getElementById('prod-name').value = prod.name;
+        document.getElementById('prod-sku').value = prod.sku || '';
+        document.getElementById('prod-unit').value = prod.unit;
+        document.getElementById('prod-qty').value = prod.qty;
+        document.getElementById('prod-image-url').value = prod.image || '';
+
+        if (prod.image) {
+            preview.src = prod.image;
+            preview.classList.remove('hidden');
+            placeholder.classList.add('hidden');
+        }
+    } else {
+        document.getElementById('product-modal-title').textContent = 'បន្ថែមសម្ភារៈថ្មី';
+    }
+
+    openModal('product-modal');
+}
+
+function previewProductImage(event) {
+    const file = event.target.files[0];
+    if (!file) return;
     const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxW = 400;
-        const scale = Math.min(1, maxW / img.width);
-        canvas.width = img.width * scale;
-        canvas.height = img.height * scale;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.75));
-      };
-      img.src = e.target.result;
+    reader.onload = function (e) {
+        const base64 = e.target.result;
+        document.getElementById('prod-image-url').value = base64;
+        previewProductUrl(base64);
     };
     reader.readAsDataURL(file);
-  });
 }
 
-function setupFileLabels() {
-  document.getElementById('productImage').addEventListener('change', (e) => {
-    document.getElementById('fileNameLabel').textContent = e.target.files[0]?.name || 'ជ្រើសរើសរូបភាពទំនិញ';
-  });
-  document.getElementById('extItemImage').addEventListener('change', (e) => {
-    document.getElementById('extFileLabel').textContent = e.target.files[0]?.name || 'រូបភាព';
-  });
+function previewProductUrl(url) {
+    const preview = document.getElementById('prod-img-preview');
+    const placeholder = document.getElementById('prod-img-placeholder');
+    if (url && url.trim() !== '') {
+        preview.src = url.trim();
+        preview.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+    } else {
+        preview.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+    }
 }
 
-/* ================= DASHBOARD RENDER ================= */
-function renderDashboard() {
-  const limit = Number(appData.settings.lowStockLimit) || 5;
-  const totalProducts = appData.products.length;
-  const totalStock = appData.products.reduce((sum, p) => sum + Number(p.quantity), 0);
-  const lowStockItems = appData.products.filter(p => Number(p.quantity) <= limit);
+function handleProductSubmit(e) {
+    e.preventDefault();
+    const id = document.getElementById('prod-id').value;
+    const name = document.getElementById('prod-name').value.trim();
+    const sku = document.getElementById('prod-sku').value.trim();
+    const unit = document.getElementById('prod-unit').value.trim();
+    const qty = Number(document.getElementById('prod-qty').value);
+    const image = document.getElementById('prod-image-url').value.trim() || DEFAULT_PLACEHOLDER_IMG;
 
-  document.getElementById('totalProducts').textContent = totalProducts;
-  document.getElementById('totalStock').textContent = totalStock;
-  document.getElementById('lowStock').textContent = lowStockItems.length;
-  document.getElementById('totalProjectsCount').textContent = appData.projects.length;
+    if (id) {
+        const idx = DataSync.state.products.findIndex(p => p.id === id);
+        if (idx !== -1) {
+            const oldQty = Number(DataSync.state.products[idx].qty);
+            const diff = qty - oldQty;
+            DataSync.state.products[idx] = { ...DataSync.state.products[idx], name, sku, unit, qty, image };
 
-  const logsEl = document.getElementById('recentLogsList');
-  if (appData.logs.length === 0) {
-    logsEl.innerHTML = '<p class="empty-msg">មិនទាន់មានសកម្មភាពនៅឡើយទេ។</p>';
-  } else {
-    logsEl.innerHTML = appData.logs.slice(0, 12).map(l => `
-      <div class="log-item ${l.type}">
-        <span>${l.text}</span>
-        <small style="color:var(--text-muted)">${l.time}</small>
-      </div>
-    `).join('');
-  }
+            if (diff !== 0) {
+                DataSync.logMovement(
+                    name,
+                    diff > 0 ? 'IN' : 'OUT',
+                    Math.abs(diff),
+                    'កែសម្រួលចំនួនស្តុកក្នុងឃ្លាំង'
+                );
+            }
+            showToast('បានកែប្រែសម្ភារៈដោយជោគជ័យ!');
+        }
+    } else {
+        const newProd = {
+            id: 'prod_' + Date.now(),
+            name,
+            sku,
+            unit,
+            qty,
+            image
+        };
+        DataSync.state.products.unshift(newProd);
+        if (qty > 0) {
+            DataSync.logMovement(name, 'IN', qty, 'បញ្ចូលសម្ភារៈថ្មីចូលឃ្លាំង');
+        }
+        showToast('បានបន្ថែមសម្ភារៈថ្មីចូលស្តុក!');
+    }
 
-  const alertEl = document.getElementById('lowStockAlertList');
-  if (lowStockItems.length === 0) {
-    alertEl.innerHTML = '<p class="empty-msg">ស្តុកទំនិញទាំងអស់មានចំនួនគ្រប់គ្រាន់។</p>';
-  } else {
-    alertEl.innerHTML = lowStockItems.map(p => `
-      <div class="log-item out">
-        <span><strong>${p.name}</strong> (${p.category})</span>
-        <span style="color:var(--neon-secondary)">នៅសល់៖ ${p.quantity}</span>
-      </div>
-    `).join('');
-  }
-}
-
-/* ================= CATEGORIES & PRODUCTS ================= */
-document.getElementById('categoryForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = document.getElementById('newCategoryName').value.trim();
-  if (name && !appData.categories.includes(name)) {
-    appData.categories.push(name);
-    document.getElementById('newCategoryName').value = '';
-    saveData();
-  }
-});
-
-function deleteCategory(catName) {
-  if (confirm(`តើអ្នកចង់លុបប្រភេទ "${catName}" មែនទេ?`)) {
-    appData.categories = appData.categories.filter(c => c !== catName);
-    saveData();
-  }
-}
-
-function renderCategories() {
-  const tagsEl = document.getElementById('categoryTagsList');
-  tagsEl.innerHTML = appData.categories.map(c => `
-    <span class="cat-tag">${c} <button onclick="deleteCategory('${c}')">&times;</button></span>
-  `).join('');
-
-  const prodCatSel = document.getElementById('productCategory');
-  const filterCatSel = document.getElementById('filterProductCategory');
-  const projCatSel = document.getElementById('projCategoryFilter');
-  const extCatSel = document.getElementById('extItemCategory');
-
-  const optionsHTML = appData.categories.map(c => `<option value="${c}">${c}</option>`).join('');
-
-  prodCatSel.innerHTML = `<option value="">-- ជ្រើសរើសប្រភេទទំនិញ --</option>${optionsHTML}`;
-  filterCatSel.innerHTML = `<option value="ALL">គ្រប់ប្រភេទទំនិញ</option>${optionsHTML}`;
-  projCatSel.innerHTML = `<option value="ALL">ផ្នែកសម្ភារៈ៖ ទាំងអស់</option>${optionsHTML}`;
-  extCatSel.innerHTML = optionsHTML;
-}
-
-document.getElementById('productForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const name = document.getElementById('productName').value.trim();
-  const category = document.getElementById('productCategory').value;
-  const quantity = parseInt(document.getElementById('productQuantity').value, 10);
-  const file = document.getElementById('productImage').files[0];
-
-  const imageBase64 = await readAndCompressImage(file);
-
-  const existing = appData.products.find(p => p.name.toLowerCase() === name.toLowerCase() && p.category === category);
-  if (existing) {
-    existing.quantity += quantity;
-    if (imageBase64) existing.image = imageBase64;
-    addLog('in', `បន្ថែមស្តុក៖ ${name} (+${quantity})`);
-  } else {
-    appData.products.push({
-      id: 'PRD-' + Date.now(),
-      name,
-      category,
-      quantity,
-      image: imageBase64
-    });
-    addLog('in', `បង្កើតទំនិញថ្មី៖ ${name} (${quantity})`);
-  }
-
-  e.target.reset();
-  document.getElementById('fileNameLabel').textContent = 'ជ្រើសរើសរូបភាពទំនិញ';
-  saveData();
-});
-
-function adjustStock(productId, delta) {
-  const prod = appData.products.find(p => p.id === productId);
-  if (!prod) return;
-  const newQty = prod.quantity + delta;
-  if (newQty < 0) return alert('ចំនួនស្តុកមិនអាចតិចជាង 0 បានទេ!');
-  prod.quantity = newQty;
-  addLog(delta > 0 ? 'in' : 'out', `${delta > 0 ? 'បញ្ចូលស្តុក' : 'ដកស្តុក'}៖ ${prod.name} (${delta > 0 ? '+' + delta : delta})`);
-  saveData();
+    DataSync.save();
+    closeModal('product-modal');
+    refreshAllUI();
 }
 
 function deleteProduct(productId) {
-  if (confirm('តើអ្នកពិតជាចង់លុបទំនិញនេះចេញពីឃ្លាំងមែនទេ?')) {
-    appData.products = appData.products.filter(p => p.id !== productId);
-    saveData();
-  }
+    const prod = DataSync.state.products.find(p => p.id === productId);
+    if (!prod) return;
+    if (!confirm(`តើអ្នកពិតជាចង់លុប "${prod.name}" ចេញពីស្តុកមែនទេ?`)) return;
+
+    DataSync.state.products = DataSync.state.products.filter(p => p.id !== productId);
+    DataSync.save();
+    refreshAllUI();
+    showToast('បានលុបសម្ភារៈរួចរាល់');
 }
 
-function renderProducts() {
-  const listEl = document.getElementById('productList');
-  const search = document.getElementById('searchInput').value.toLowerCase();
-  const catFilter = document.getElementById('filterProductCategory').value;
-  const limit = Number(appData.settings.lowStockLimit) || 5;
-
-  const filtered = appData.products.filter(p => {
-    const matchName = p.name.toLowerCase().includes(search);
-    const matchCat = catFilter === 'ALL' || p.category === catFilter;
-    return matchName && matchCat;
-  });
-
-  if (filtered.length === 0) {
-    listEl.innerHTML = '<p class="empty-msg">មិនមានទំនិញក្នុងបញ្ជីទេ។</p>';
-    return;
-  }
-
-  const placeholderImg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="140"><rect width="200" height="140" fill="%23060a16"/><text x="50%" y="52%" font-family="monospace" font-size="14" fill="%2300f3ff" text-anchor="middle">NO IMAGE</text></svg>`;
-
-  listEl.innerHTML = filtered.map(p => `
-    <div class="product-card">
-      <div class="product-img-wrap">
-        <span class="cat-badge">${p.category}</span>
-        <img src="${p.image || placeholderImg}" alt="${p.name}">
-      </div>
-      <div class="product-info">
-        <h4>${p.name}</h4>
-        <div class="stock-control-bar">
-          <button class="qty-btn" onclick="adjustStock('${p.id}', -1)" title="ដក 1">-</button>
-          <span class="stock-val ${p.quantity <= limit ? 'low' : ''}">ស្តុក៖ ${p.quantity}</span>
-          <button class="qty-btn" onclick="adjustStock('${p.id}', 1)" title="ថែម 1">+</button>
-        </div>
-        <button class="btn-danger-sm full-width" onclick="deleteProduct('${p.id}')">
-          <i class="fa-solid fa-trash"></i> លុបទំនិញ
-        </button>
-      </div>
-    </div>
-  `).join('');
-}
-
-/* ================= PROJECTS & MATERIAL ALLOCATION ================= */
-function populateProjectProductDropdown() {
-  const cat = document.getElementById('projCategoryFilter').value;
-  const selectEl = document.getElementById('projProductSelect');
-
-  const items = appData.products.filter(p => cat === 'ALL' || p.category === cat);
-  if (items.length === 0) {
-    selectEl.innerHTML = '<option value="">-- មិនមានសម្ភារៈក្នុងផ្នែកនេះទេ --</option>';
-    return;
-  }
-
-  selectEl.innerHTML = items.map(p => `
-    <option value="${p.id}">${p.name} (មានក្នុងស្តុក៖ ${p.quantity})</option>
-  `).join('');
-}
-
-function addItemToProjectDraft() {
-  const prodId = document.getElementById('projProductSelect').value;
-  const qty = parseInt(document.getElementById('projItemQty').value, 10);
-
-  if (!prodId || isNaN(qty) || qty <= 0) {
-    return alert('សូមជ្រើសរើសសម្ភារៈ និងបញ្ចូលចំនួនឱ្យបានត្រឹមត្រូវ!');
-  }
-
-  const product = appData.products.find(p => p.id === prodId);
-  if (!product) return;
-
-  const alreadyInDraft = projectDraftItems.find(i => i.productId === prodId);
-  const currentDraftQty = alreadyInDraft ? alreadyInDraft.quantity : 0;
-
-  if (currentDraftQty + qty > product.quantity) {
-    return alert(`ស្តុកមិនគ្រប់គ្រាន់ទេ! "${product.name}" មានក្នុងស្តុកតែ ${product.quantity} ប៉ុណ្ណោះ។`);
-  }
-
-  if (alreadyInDraft) {
-    alreadyInDraft.quantity += qty;
-  } else {
-    projectDraftItems.push({
-      productId: product.id,
-      name: product.name,
-      category: product.category,
-      quantity: qty,
-      image: product.image || ''
-    });
-  }
-
-  document.getElementById('projItemQty').value = 1;
-  renderProjectDraft();
-}
-
-function removeDraftItem(index) {
-  projectDraftItems.splice(index, 1);
-  renderProjectDraft();
-}
-
-function renderProjectDraft() {
-  const container = document.getElementById('projectDraftList');
-  if (projectDraftItems.length === 0) {
-    container.innerHTML = '<p class="empty-msg">មិនទាន់មានសម្ភារៈក្នុងបញ្ជីប្រើប្រាស់នេះទេ។</p>';
-    return;
-  }
-
-  container.innerHTML = projectDraftItems.map((item, idx) => `
-    <div class="draft-row">
-      <span><strong>${item.name}</strong> <small style="color:var(--text-muted)">(${item.category})</small></span>
-      <div>
-        <span style="margin-right:12px; color:var(--neon-primary)">ចំនួន៖ ${item.quantity}</span>
-        <button type="button" class="btn-danger-sm" onclick="removeDraftItem(${idx})">&times;</button>
-      </div>
-    </div>
-  `).join('');
-}
-
-document.getElementById('projectRecordForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const location = document.getElementById('projLocation').value.trim();
-  const note = document.getElementById('projNote').value.trim();
-  const editId = document.getElementById('editProjectId').value;
-
-  if (projectDraftItems.length === 0) {
-    return alert('សូមជ្រើសរើសសម្ភារៈយ៉ាងតិច ១ មុខ!');
-  }
-
-  if (editId) {
-    const oldProj = appData.projects.find(p => p.id === editId);
-    if (oldProj) {
-      oldProj.items.forEach(oldItem => {
-        const prod = appData.products.find(p => p.id === oldItem.productId);
-        if (prod) prod.quantity += oldItem.quantity;
-      });
-
-      projectDraftItems.forEach(newItem => {
-        const prod = appData.products.find(p => p.id === newItem.productId);
-        if (prod) prod.quantity = Math.max(0, prod.quantity - newItem.quantity);
-      });
-
-      oldProj.location = location;
-      oldProj.note = note;
-      oldProj.items = JSON.parse(JSON.stringify(projectDraftItems));
-      addLog('out', `កែប្រែគម្រោង៖ ${location}`);
-    }
-  } else {
-    projectDraftItems.forEach(item => {
-      const prod = appData.products.find(p => p.id === item.productId);
-      if (prod) {
-        prod.quantity = Math.max(0, prod.quantity - item.quantity);
-      }
-    });
-
-    const newProject = {
-      id: 'PRJ-' + Date.now(),
-      location,
-      note,
-      date: new Date().toLocaleDateString('km-KH'),
-      items: JSON.parse(JSON.stringify(projectDraftItems)),
-      externalPurchases: []
-    };
-
-    appData.projects.unshift(newProject);
-    addLog('out', `ដកសម្ភារៈទៅការដ្ឋាន៖ ${location} (${projectDraftItems.length} មុខ)`);
-  }
-
-  resetProjectForm();
-  saveData();
-});
-
-function editProject(projId) {
-  const proj = appData.projects.find(p => p.id === projId);
-  if (!proj) return;
-
-  document.getElementById('editProjectId').value = proj.id;
-  document.getElementById('projLocation').value = proj.location;
-  document.getElementById('projNote').value = proj.note;
-  document.getElementById('projectFormTitle').innerHTML = `<i class="fa-solid fa-pen-to-square"></i> កែប្រែទិន្នន័យគម្រោង៖ ${proj.location}`;
-  document.getElementById('cancelEditProjectBtn').style.display = 'inline-block';
-
-  projectDraftItems = JSON.parse(JSON.stringify(proj.items));
-  renderProjectDraft();
-  document.getElementById('projectRecordForm').scrollIntoView({ behavior: 'smooth' });
-}
-
-function resetProjectForm() {
-  document.getElementById('projectRecordForm').reset();
-  document.getElementById('editProjectId').value = '';
-  document.getElementById('projectFormTitle').innerHTML = `<i class="fa-solid fa-clipboard-list"></i> កត់ត្រាសម្ភារៈយកទៅប្រើតាមកន្លែង`;
-  document.getElementById('cancelEditProjectBtn').style.display = 'none';
-  projectDraftItems = [];
-  renderProjectDraft();
-}
-
-function deleteProject(projId) {
-  const proj = appData.projects.find(p => p.id === projId);
-  if (!proj) return;
-
-  const msg = `តើអ្នកចង់លុបគម្រោង "${proj.location}" មែនទេ?\n- សម្ភារៈដែលនៅសល់ក្នុងគម្រោងនឹងបង្វិលចូលឃ្លាំងវិញ។\n- ឥវ៉ាន់ដែលបានទិញពីក្រៅក្នុងគម្រោងនេះ នឹងត្រូវកាត់បញ្ចូលទៅក្នុងស្តុកឃ្លាំង Auto!`;
-  if (!confirm(msg)) return;
-
-  proj.items.forEach(item => {
-    const prod = appData.products.find(p => p.id === item.productId);
-    if (prod) {
-      prod.quantity += Number(item.quantity);
-    }
-  });
-
-  if (proj.externalPurchases && proj.externalPurchases.length > 0) {
-    proj.externalPurchases.forEach(ext => {
-      const existingProd = appData.products.find(p => p.name.toLowerCase() === ext.name.toLowerCase());
-      if (existingProd) {
-        existingProd.quantity += Number(ext.quantity);
-        if (!existingProd.image && ext.image) existingProd.image = ext.image;
-      } else {
-        appData.products.push({
-          id: 'PRD-' + Date.now() + Math.floor(Math.random() * 100),
-          name: ext.name,
-          category: ext.category || appData.categories[0] || 'ទូទៅ',
-          quantity: Number(ext.quantity),
-          image: ext.image || ''
-        });
-      }
-      addLog('in', `បង្វិលឥវ៉ាន់ទិញពីក្រៅចូលឃ្លាំង Auto៖ ${ext.name} (+${ext.quantity})`);
-    });
-  }
-
-  appData.projects = appData.projects.filter(p => p.id !== projId);
-  addLog('in', `លុបគម្រោង & បង្វិលស្តុកចូលឃ្លាំង៖ ${proj.location}`);
-  saveData();
-}
-
+// ==========================================================================
+// 5. PROJECTS MANAGEMENT & AUTO STOCK RESTORE ON DELETE
+// ==========================================================================
 function renderProjects() {
-  const container = document.getElementById('projectsListContainer');
-  const query = document.getElementById('searchProjectInput').value.toLowerCase();
+    const query = (document.getElementById('project-search')?.value || '').toLowerCase().trim();
+    const grid = document.getElementById('projects-grid');
 
-  const filtered = appData.projects.filter(p => p.location.toLowerCase().includes(query));
+    const filtered = DataSync.state.projects.filter(proj =>
+        proj.name.toLowerCase().includes(query) ||
+        (proj.location && proj.location.toLowerCase().includes(query))
+    );
 
-  if (filtered.length === 0) {
-    container.innerHTML = '<p class="empty-msg">មិនទាន់មានទិន្នន័យកត់ត្រាការដ្ឋាននៅឡើយទេ។</p>';
-    return;
-  }
+    if (filtered.length === 0) {
+        grid.innerHTML = `<div class="glass-panel nlg-panel-box">មិនទាន់មានការដ្ឋាននៅឡើយទេ។ សូមចុច "បង្កើតការដ្ឋានថ្មី"។</div>`;
+        return;
+    }
 
-  container.innerHTML = filtered.map(proj => `
-    <div class="project-card">
-      <div class="project-card-top">
-        <div>
-          <h4 onclick="openProjectDetail('${proj.id}')" title="ចុចដើម្បីមើលរូបភាព និងទិញឥវ៉ាន់បន្ថែម">
-            <i class="fa-solid fa-location-dot"></i> ${proj.location}
-          </h4>
-          <small style="color:var(--text-muted)">${proj.note || 'គ្មានកំណត់ចំណាំ'} • ${proj.date}</small>
-        </div>
-        <span class="cat-badge">${proj.items.length} មុខ</span>
-      </div>
+    grid.innerHTML = filtered.map(proj => {
+        const projAllocs = DataSync.state.allocations.filter(a => a.projectId === proj.id);
+        const totalUnitsUsed = projAllocs.reduce((sum, a) => sum + Number(a.qty), 0);
 
-      <ul class="project-items-preview">
-        ${proj.items.map(i => `
-          <li>
-            <span>${i.name}</span>
-            <strong style="color:var(--neon-primary)">x${i.quantity}</strong>
-          </li>
-        `).join('')}
-      </ul>
-
-      <div class="project-actions">
-        <button class="btn-neon" onclick="openProjectDetail('${proj.id}')">
-          <i class="fa-solid fa-eye"></i> ចូលមើល/ទិញថែម
-        </button>
-        <button class="btn-outline" onclick="openReturnModal('${proj.id}')">
-          <i class="fa-solid fa-rotate-left"></i> បង្វិលស្តុក
-        </button>
-        <button class="btn-gold" onclick="exportProjectA4('${proj.id}')">
-          <i class="fa-solid fa-file-pdf"></i> A4
-        </button>
-        <button class="btn-outline" onclick="editProject('${proj.id}')">
-          <i class="fa-solid fa-pen"></i> កែ
-        </button>
-        <button class="btn-danger" onclick="deleteProject('${proj.id}')">
-          <i class="fa-solid fa-trash"></i> លុប
-        </button>
-      </div>
-    </div>
-  `).join('');
+        return `
+            <div class="nlg-card-item nlg-project-card glass-panel" onclick="openProjectDetail('${proj.id}')">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+                    <h3 class="nlg-card-title" style="color:var(--neon-cyan);">
+                        <i class="fa-solid fa-helmet-safety"></i> ${escapeHtml(proj.name)}
+                    </h3>
+                    <span class="nlg-pill">${projAllocs.length} មុខ</span>
+                </div>
+                <p class="nlg-muted-text mt-8"><i class="fa-solid fa-location-dot"></i> ${escapeHtml(proj.location || 'មិនបានបញ្ជាក់ទីតាំង')}</p>
+                <p class="nlg-muted-text"><i class="fa-solid fa-user-tie"></i> មេការ៖ ${escapeHtml(proj.manager || 'មិនបានបញ្ជាក់')}</p>
+                <div class="nlg-card-actions" onclick="event.stopPropagation()">
+                    <button class="nlg-btn-primary" style="flex:1;" onclick="openProjectDetail('${proj.id}')">
+                        <i class="fa-solid fa-eye"></i> ចូលមើល & ដកសម្ភារៈ (${totalUnitsUsed})
+                    </button>
+                    <button class="nlg-btn-edit" onclick="openProjectModal('${proj.id}')" title="កែប្រែ">
+                        <i class="fa-solid fa-pen"></i>
+                    </button>
+                    <button class="nlg-btn-danger" onclick="deleteProjectWithAutoRestore('${proj.id}')" title="លុបការដ្ឋាន">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
 }
 
-/* ================= RETURN STOCK MODAL ================= */
-function openReturnModal(projId) {
-  const proj = appData.projects.find(p => p.id === projId);
-  if (!proj) return;
+function openProjectModal(projectId = null) {
+    document.getElementById('project-form').reset();
+    document.getElementById('proj-id').value = '';
 
-  document.getElementById('modalProjTitle').textContent = `បង្វិលស្តុកចូលឃ្លាំងវិញ៖ ${proj.location}`;
-  const body = document.getElementById('modalItemsBody');
+    if (projectId) {
+        const proj = DataSync.state.projects.find(p => p.id === projectId);
+        if (!proj) return;
+        document.getElementById('project-modal-title').textContent = 'កែប្រែព័ត៌មានការដ្ឋាន';
+        document.getElementById('proj-id').value = proj.id;
+        document.getElementById('proj-name').value = proj.name;
+        document.getElementById('proj-location').value = proj.location || '';
+        document.getElementById('proj-manager').value = proj.manager || '';
+    } else {
+        document.getElementById('project-modal-title').textContent = 'បង្កើតការដ្ឋានថ្មី';
+    }
 
-  if (proj.items.length === 0) {
-    body.innerHTML = '<p class="empty-msg">សម្ភារៈទាំងអស់ត្រូវបានបង្វិលចូលឃ្លាំងរួចរាល់ហើយ។</p>';
-  } else {
-    body.innerHTML = proj.items.map((item, idx) => `
-      <div class="return-item-row">
-        <div>
-          <strong>${item.name}</strong><br>
-          <small>កំពុងប្រើនៅការដ្ឋាន៖ <span>${item.quantity}</span></small>
-        </div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <input type="number" id="retQty_${idx}" min="1" max="${item.quantity}" value="${item.quantity}" style="width:75px;">
-          <button class="btn-neon" onclick="executeReturnStock('${proj.id}', ${idx})">បង្វិលចូល</button>
-        </div>
-      </div>
-    `).join('');
-  }
-
-  document.getElementById('returnStockModal').classList.add('open');
+    openModal('project-modal');
 }
 
-function closeReturnModal() {
-  document.getElementById('returnStockModal').classList.remove('open');
+function handleProjectSubmit(e) {
+    e.preventDefault();
+    const id = document.getElementById('proj-id').value;
+    const name = document.getElementById('proj-name').value.trim();
+    const location = document.getElementById('proj-location').value.trim();
+    const manager = document.getElementById('proj-manager').value.trim();
+
+    if (id) {
+        const idx = DataSync.state.projects.findIndex(p => p.id === id);
+        if (idx !== -1) {
+            DataSync.state.projects[idx] = { ...DataSync.state.projects[idx], name, location, manager };
+            showToast('បានកែប្រែព័ត៌មានការដ្ឋាន!');
+        }
+    } else {
+        DataSync.state.projects.unshift({
+            id: 'proj_' + Date.now(),
+            name,
+            location,
+            manager
+        });
+        showToast('បានបង្កើតការដ្ឋានថ្មីដោយជោគជ័យ!');
+    }
+
+    DataSync.save();
+    closeModal('project-modal');
+    refreshAllUI();
 }
 
-function executeReturnStock(projId, itemIndex) {
-  const proj = appData.projects.find(p => p.id === projId);
-  if (!proj) return;
+/**
+ * លុបការដ្ឋាន និងបង្វិលសម្ភារៈទាំងអស់ចូលឃ្លាំងវិញដោយស្វ័យប្រវត្តិ (AUTO-RESTORE)
+ */
+function deleteProjectWithAutoRestore(projectId) {
+    const proj = DataSync.state.projects.find(p => p.id === projectId);
+    if (!proj) return;
 
-  const item = proj.items[itemIndex];
-  const retQty = parseInt(document.getElementById(`retQty_${itemIndex}`).value, 10);
+    const projAllocs = DataSync.state.allocations.filter(a => a.projectId === projectId);
+    const confirmMsg = projAllocs.length > 0
+        ? `ការដ្ឋាន "${proj.name}" មានសម្ភារៈចំនួន ${projAllocs.length} មុខ។ ពេលលុបការដ្ឋាន សម្ភារៈទាំងអស់នឹងត្រូវបង្វិលចូលស្តុកឃ្លាំងវិញដោយស្វ័យប្រវត្តិ! តើអ្នកយល់ព្រមទេ?`
+        : `តើអ្នកពិតជាចង់លុបការដ្ឋាន "${proj.name}" មែនទេ?`;
 
-  if (isNaN(retQty) || retQty <= 0 || retQty > item.quantity) {
-    return alert('ចំនួនបង្វិលមិនត្រឹមត្រូវ!');
-  }
+    if (!confirm(confirmMsg)) return;
 
-  const prod = appData.products.find(p => p.id === item.productId);
-  if (prod) {
-    prod.quantity += retQty;
-  }
+    // Restore each allocated material back to warehouse stock
+    projAllocs.forEach(alloc => {
+        const prod = DataSync.state.products.find(p => p.id === alloc.productId);
+        if (prod) {
+            prod.qty = Number(prod.qty) + Number(alloc.qty);
+            DataSync.logMovement(
+                prod.name,
+                'IN',
+                alloc.qty,
+                `បង្វិលចូលឃ្លាំងវិញ (លុបការដ្ឋាន៖ ${proj.name})`
+            );
+        }
+    });
 
-  item.quantity -= retQty;
-  if (item.quantity === 0) {
-    proj.items.splice(itemIndex, 1);
-  }
+    // Remove allocations and project
+    DataSync.state.allocations = DataSync.state.allocations.filter(a => a.projectId !== projectId);
+    DataSync.state.projects = DataSync.state.projects.filter(p => p.id !== projectId);
 
-  addLog('in', `បង្វិលស្តុកពី ${proj.location}៖ ${item.name} (+${retQty})`);
-  saveData();
-  openReturnModal(projId);
+    DataSync.save();
+    if (currentSelectedProjectId === projectId) {
+        closeProjectDetail();
+    }
+    refreshAllUI();
+    showToast('បានលុបការដ្ឋាន និងបង្វិលសម្ភារៈចូលឃ្លាំងវិញ Auto រួចរាល់!');
 }
 
-/* ================= PROJECT DETAIL SUB-PAGE ================= */
-function openProjectDetail(projId) {
-  currentDetailProjectId = projId;
-  document.getElementById('projectMainView').style.display = 'none';
-  document.getElementById('projectDetailView').style.display = 'block';
-  renderProjectDetail(projId);
+// ==========================================================================
+// 6. DEDICATED PROJECT DETAIL PAGE & BULK WITHDRAWAL LIST
+// ==========================================================================
+function openProjectDetail(projectId) {
+    currentSelectedProjectId = projectId;
+    document.getElementById('projects-list-view').classList.add('hidden');
+    document.getElementById('project-detail-view').classList.remove('hidden');
+    renderProjectDetail(projectId);
 }
 
 function closeProjectDetail() {
-  currentDetailProjectId = null;
-  document.getElementById('projectDetailView').style.display = 'none';
-  document.getElementById('projectMainView').style.display = 'block';
+    currentSelectedProjectId = null;
+    document.getElementById('project-detail-view').classList.add('hidden');
+    document.getElementById('projects-list-view').classList.remove('hidden');
+    renderProjects();
 }
 
-function renderProjectDetail(projId) {
-  const proj = appData.projects.find(p => p.id === projId);
-  if (!proj) return closeProjectDetail();
+function renderProjectDetail(projectId) {
+    const proj = DataSync.state.projects.find(p => p.id === projectId);
+    if (!proj) return closeProjectDetail();
 
-  document.getElementById('detailProjTitle').textContent = `ការដ្ឋាន / គម្រោង៖ ${proj.location}`;
-  document.getElementById('detailProjNote').textContent = `${proj.note || 'គ្មានកំណត់ចំណាំ'} • កាលបរិច្ឆេទ៖ ${proj.date}`;
+    document.getElementById('detail-project-name').textContent = proj.name;
+    document.getElementById('detail-project-meta').textContent =
+        `ទីតាំង៖ ${proj.location || 'មិនបញ្ជាក់'} • អ្នកគ្រប់គ្រង៖ ${proj.manager || 'មិនបញ្ជាក់'}`;
 
-  const placeholderImg = `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="140"><rect width="200" height="140" fill="%23060a16"/><text x="50%" y="52%" font-family="monospace" font-size="14" fill="%2300f3ff" text-anchor="middle">NO IMAGE</text></svg>`;
+    document.getElementById('detail-edit-project-btn').onclick = () => openProjectModal(proj.id);
+    document.getElementById('detail-delete-project-btn').onclick = () => deleteProjectWithAutoRestore(proj.id);
 
-  const whContainer = document.getElementById('detailWarehouseItems');
-  whContainer.innerHTML = proj.items.map(item => {
-    const liveProd = appData.products.find(p => p.id === item.productId);
-    const imgSrc = (liveProd && liveProd.image) || item.image || placeholderImg;
-    return `
-      <div class="product-card">
-        <div class="product-img-wrap">
-          <span class="cat-badge">${item.category}</span>
-          <img src="${imgSrc}" alt="${item.name}">
-        </div>
-        <div class="product-info">
-          <h4>${item.name}</h4>
-          <p style="color:var(--neon-primary)">ចំនួនយកប្រើ៖ ${item.quantity}</p>
-        </div>
-      </div>
-    `;
-  }).join('');
+    const grid = document.getElementById('project-materials-grid');
+    const projAllocs = DataSync.state.allocations.filter(a => a.projectId === projectId);
 
-  const extContainer = document.getElementById('detailExternalItems');
-  const extList = proj.externalPurchases || [];
-  if (extList.length === 0) {
-    extContainer.innerHTML = '<p class="empty-msg">មិនទាន់មានការទិញឥវ៉ាន់បន្ថែមពីក្រៅសម្រាប់គម្រោងនេះទេ។</p>';
-  } else {
-    extContainer.innerHTML = extList.map((ext, idx) => `
-      <div class="product-card">
-        <div class="product-img-wrap">
-          <span class="cat-badge" style="border-color:var(--neon-gold); color:var(--neon-gold);">ទិញពីក្រៅ</span>
-          <img src="${ext.image || placeholderImg}" alt="${ext.name}">
-        </div>
-        <div class="product-info">
-          <h4>${ext.name}</h4>
-          <p style="color:var(--neon-gold)">ចំនួនទិញ៖ ${ext.quantity}</p>
-          <button class="btn-danger-sm full-width" style="margin-top:8px;" onclick="removeExternalItem('${proj.id}', ${idx})">លុបចេញ</button>
-        </div>
-      </div>
+    if (projAllocs.length === 0) {
+        grid.innerHTML = `<p class="nlg-muted-text">មិនទាន់មានសម្ភារៈដកចូលការដ្ឋាននេះនៅឡើយទេ។ សូមចុចប៊ូតុង "ដកសម្ភារៈចូលការដ្ឋាន (បញ្ជីរួម)" ខាងលើ។</p>`;
+        return;
+    }
+
+    grid.innerHTML = projAllocs.map(alloc => {
+        const prod = DataSync.state.products.find(p => p.id === alloc.productId);
+        const prodName = prod ? prod.name : 'សម្ភារៈត្រូវបានលុប';
+        const prodUnit = prod ? prod.unit : '';
+        const prodImg = prod && prod.image ? prod.image : DEFAULT_PLACEHOLDER_IMG;
+
+        return `
+            <div class="nlg-card-item glass-panel">
+                <div class="nlg-card-img-wrap">
+                    <img src="${prodImg}" alt="${escapeHtml(prodName)}">
+                    <span class="nlg-stock-tag">បានដក៖ ${alloc.qty} ${escapeHtml(prodUnit)}</span>
+                </div>
+                <div class="nlg-card-body">
+                    <div>
+                        <h4 class="nlg-card-title">${escapeHtml(prodName)}</h4>
+                        <p class="nlg-muted-text" style="font-size:0.82rem;">ធ្វើបច្ចុប្បន្នភាព៖ ${escapeHtml(alloc.updatedAt || '')}</p>
+                    </div>
+                    <div class="nlg-card-actions">
+                        <button class="nlg-btn-edit" style="flex:1;" onclick="openEditAllocationModal('${alloc.id}')">
+                            <i class="fa-solid fa-pen"></i> កែចំនួន
+                        </button>
+                        <button class="nlg-btn-danger" onclick="deleteAllocationItem('${alloc.id}')" title="លុប និងបង្វិលចូលឃ្លាំង">
+                            <i class="fa-solid fa-rotate-left"></i> លុប/បង្វិលស្តុក
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+/**
+ * បើកតារាងបញ្ជីសម្ភារៈទាំងអស់ ដើម្បីងាយស្រួលដកសម្ភារៈចូលការដ្ឋានព្រមគ្នាតែម្តង (Bulk List)
+ */
+function openBulkWithdrawModal() {
+    if (!currentSelectedProjectId) return;
+    document.getElementById('bulk-search-input').value = '';
+    renderBulkWithdrawTable();
+    openModal('bulk-withdraw-modal');
+}
+
+function renderBulkWithdrawTable() {
+    const query = (document.getElementById('bulk-search-input')?.value || '').toLowerCase().trim();
+    const tbody = document.getElementById('bulk-withdraw-tbody');
+
+    const filtered = DataSync.state.products.filter(p =>
+        p.name.toLowerCase().includes(query) || (p.sku && p.sku.toLowerCase().includes(query))
+    );
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="nlg-muted-text">មិនមានសម្ភារៈក្នុងឃ្លាំងទេ</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(p => `
+        <tr>
+            <td><img src="${p.image || DEFAULT_PLACEHOLDER_IMG}" class="nlg-thumb-sm" alt=""></td>
+            <td>
+                <strong>${escapeHtml(p.name)}</strong>
+                <div class="nlg-muted-text" style="font-size:0.78rem;">${escapeHtml(p.sku || '')}</div>
+            </td>
+            <td>
+                <span class="nlg-pill">${p.qty} ${escapeHtml(p.unit)}</span>
+            </td>
+            <td>
+                <input
+                    type="number"
+                    class="nlg-input bulk-qty-input"
+                    data-product-id="${p.id}"
+                    min="0"
+                    max="${p.qty}"
+                    placeholder="0"
+                    ${Number(p.qty) <= 0 ? 'disabled' : ''}
+                >
+            </td>
+        </tr>
     `).join('');
-  }
 }
 
-document.getElementById('externalPurchaseForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  if (!currentDetailProjectId) return;
-  const proj = appData.projects.find(p => p.id === currentDetailProjectId);
-  if (!proj) return;
-
-  const name = document.getElementById('extItemName').value.trim();
-  const category = document.getElementById('extItemCategory').value;
-  const quantity = parseInt(document.getElementById('extItemQty').value, 10);
-  const file = document.getElementById('extItemImage').files[0];
-  const imageBase64 = await readAndCompressImage(file);
-
-  if (!proj.externalPurchases) proj.externalPurchases = [];
-  proj.externalPurchases.push({ name, category, quantity, image: imageBase64 });
-
-  e.target.reset();
-  document.getElementById('extFileLabel').textContent = 'រូបភាព';
-  saveData();
-});
-
-function removeExternalItem(projId, idx) {
-  const proj = appData.projects.find(p => p.id === projId);
-  if (!proj) return;
-  proj.externalPurchases.splice(idx, 1);
-  saveData();
+function filterBulkWithdrawList() {
+    renderBulkWithdrawTable();
 }
 
-/* ================= EXPORT NOTE PAPER A4 WITH CENTER LOGO.PNG ================= */
-function exportProjectA4(projId) {
-  const proj = appData.projects.find(p => p.id === projId);
-  if (!proj) return;
+/**
+ * បញ្ជាក់ការដកសម្ភារៈទាំងអស់ដែលបានបញ្ចូល និងកាត់ស្តុកឃ្លាំង Auto
+ */
+function submitBulkWithdrawal() {
+    const proj = DataSync.state.projects.find(p => p.id === currentSelectedProjectId);
+    if (!proj) return;
 
-  const printArea = document.getElementById('a4PrintArea');
-  const allRows = proj.items.map((item, i) => `
-    <tr>
-      <td style="text-align:center;">${i + 1}</td>
-      <td>${item.name}</td>
-      <td>${item.category}</td>
-      <td style="text-align:center; font-weight:bold;">${item.quantity}</td>
-      <td>ស្តុកឃ្លាំង</td>
-    </tr>
-  `).join('');
+    const inputs = document.querySelectorAll('.bulk-qty-input');
+    const withdrawals = [];
 
-  const extRows = (proj.externalPurchases || []).map((ext, i) => `
-    <tr>
-      <td style="text-align:center;">${proj.items.length + i + 1}</td>
-      <td>${ext.name}</td>
-      <td>${ext.category}</td>
-      <td style="text-align:center; font-weight:bold;">${ext.quantity}</td>
-      <td>ទិញបន្ថែមពីក្រៅ</td>
-    </tr>
-  `).join('');
+    for (const input of inputs) {
+        const val = Number(input.value);
+        if (val > 0) {
+            const prodId = input.dataset.productId;
+            const prod = DataSync.state.products.find(p => p.id === prodId);
+            if (!prod) continue;
 
-  printArea.innerHTML = `
-    <img src="logo.png" class="a4-watermark" alt="Watermark" onerror="this.style.display='none'">
-    <div class="a4-content">
-      <div class="a4-header">
-        <img src="logo.png" alt="Logo" onerror="this.style.display='none'">
-        <h2 style="margin:0; font-size:20px;">${appData.settings.companyName}</h2>
-        <h3 style="margin:6px 0 0; font-size:15px;">ប័ណ្ណបញ្ចេញសម្ភារៈប្រើប្រាស់តាមការដ្ឋាន (MATERIAL DELIVERY NOTE)</h3>
-      </div>
+            if (val > Number(prod.qty)) {
+                alert(`សម្ភារៈ "${prod.name}" មានក្នុងស្តុកត្រឹមតែ ${prod.qty} ${prod.unit} ប៉ុណ្ណោះ!`);
+                return;
+            }
+            withdrawals.push({ prod, qty: val });
+        }
+    }
 
-      <div style="display:flex; justify-content:space-between; margin-bottom:14px; font-size:14px;">
-        <div>
-          <p><strong>ទីតាំង / គម្រោង៖</strong> ${proj.location}</p>
-          <p><strong>កំណត់ចំណាំ៖</strong> ${proj.note || '..................................................'}</p>
-        </div>
-        <div style="text-align:right;">
-          <p><strong>លេខកូដឯកសារ៖</strong> ${proj.id}</p>
-          <p><strong>កាលបរិច្ឆេទ៖</strong> ${proj.date}</p>
-        </div>
-      </div>
+    if (withdrawals.length === 0) {
+        showToast('សូមបញ្ចូលចំនួនសម្ភារៈយ៉ាងតិច ១ មុខ!');
+        return;
+    }
 
-      <table class="a4-table">
-        <thead>
-          <tr>
-            <th style="width:50px; text-align:center;">ល.រ</th>
-            <th>ឈ្មោះសម្ភារៈ</th>
-            <th>ប្រភេទសម្ភារៈ</th>
-            <th style="width:90px; text-align:center;">ចំនួន</th>
-            <th style="width:140px;">ប្រភពសម្ភារៈ</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${allRows}
-          ${extRows}
-        </tbody>
-      </table>
+    const nowStr = new Date().toLocaleString('km-KH');
 
-      <div class="a4-signatures">
-        <div>
-          <p><strong>អ្នកប្រគល់សម្ភារៈ (អ្នកកាន់ឃ្លាំង)</strong></p>
-          <br><br><br>
-          <p>ហត្ថលេខា និងឈ្មោះ</p>
-        </div>
-        <div>
-          <p><strong>អ្នកទទួលសម្ភារៈ (តំណាងការដ្ឋាន)</strong></p>
-          <br><br><br>
-          <p>ហត្ថលេខា និងឈ្មោះ</p>
-        </div>
-      </div>
-    </div>
-  `;
+    withdrawals.forEach(({ prod, qty }) => {
+        // 1. Auto deduct from warehouse
+        prod.qty = Number(prod.qty) - qty;
 
-  window.print();
+        // 2. Add or update allocation in this project
+        const existingAlloc = DataSync.state.allocations.find(
+            a => a.projectId === proj.id && a.productId === prod.id
+        );
+        if (existingAlloc) {
+            existingAlloc.qty = Number(existingAlloc.qty) + qty;
+            existingAlloc.updatedAt = nowStr;
+        } else {
+            DataSync.state.allocations.unshift({
+                id: 'alloc_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+                projectId: proj.id,
+                productId: prod.id,
+                qty: qty,
+                updatedAt: nowStr
+            });
+        }
+
+        // 3. Log live movement
+        DataSync.logMovement(prod.name, 'OUT', qty, `ដកទៅការដ្ឋាន៖ ${proj.name}`);
+    });
+
+    DataSync.save();
+    closeModal('bulk-withdraw-modal');
+    refreshAllUI();
+    showToast(`បានដកសម្ភារៈចំនួន ${withdrawals.length} មុខ និងកាត់ស្តុក Auto រួចរាល់!`);
 }
 
-/* ================= MEMBERS ================= */
-document.getElementById('memberForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const name = document.getElementById('memberName').value.trim();
-  const role = document.getElementById('memberRole').value.trim();
-  const phone = document.getElementById('memberPhone').value.trim();
+/**
+ * កែប្រែចំនួនសម្ភារៈក្នុងការដ្ឋាន (កែសម្រួលស្តុកឃ្លាំង Auto)
+ */
+function openEditAllocationModal(allocId) {
+    const alloc = DataSync.state.allocations.find(a => a.id === allocId);
+    if (!alloc) return;
+    const prod = DataSync.state.products.find(p => p.id === alloc.productId);
 
-  appData.members.push({ id: 'MEM-' + Date.now(), name, role, phone });
-  e.target.reset();
-  saveData();
-});
-
-function deleteMember(id) {
-  appData.members = appData.members.filter(m => m.id !== id);
-  saveData();
+    document.getElementById('edit-alloc-id').value = alloc.id;
+    document.getElementById('edit-alloc-name').value = prod ? prod.name : 'សម្ភារៈ';
+    document.getElementById('edit-alloc-qty').value = alloc.qty;
+    openModal('edit-allocation-modal');
 }
 
-function renderMembers() {
-  const list = document.getElementById('membersList');
-  if (appData.members.length === 0) {
-    list.innerHTML = '<p class="empty-msg">មិនទាន់មានសមាជិកនៅឡើយទេ។</p>';
-    return;
-  }
-  list.innerHTML = appData.members.map(m => `
-    <div class="member-card">
-      <div>
-        <h4 style="color:var(--neon-primary)">${m.name}</h4>
-        <p style="font-size:0.88rem;">${m.role}</p>
-        <small style="color:var(--text-muted)"><i class="fa-solid fa-phone"></i> ${m.phone}</small>
-      </div>
-      <button class="btn-danger-sm" onclick="deleteMember('${m.id}')"><i class="fa-solid fa-trash"></i></button>
-    </div>
-  `).join('');
+function handleEditAllocationSubmit(e) {
+    e.preventDefault();
+    const allocId = document.getElementById('edit-alloc-id').value;
+    const newQty = Number(document.getElementById('edit-alloc-qty').value);
+
+    const alloc = DataSync.state.allocations.find(a => a.id === allocId);
+    if (!alloc) return;
+
+    const prod = DataSync.state.products.find(p => p.id === alloc.productId);
+    const proj = DataSync.state.projects.find(p => p.id === alloc.projectId);
+    const oldQty = Number(alloc.qty);
+    const diff = newQty - oldQty; // Positive = withdraw more, Negative = return to stock
+
+    if (prod) {
+        if (diff > 0 && diff > Number(prod.qty)) {
+            alert(`ស្តុកក្នុងឃ្លាំងមិនគ្រប់គ្រាន់ទេ! នៅសល់ត្រឹម ${prod.qty} ${prod.unit}។`);
+            return;
+        }
+        prod.qty = Number(prod.qty) - diff;
+
+        if (diff !== 0) {
+            DataSync.logMovement(
+                prod.name,
+                diff > 0 ? 'OUT' : 'IN',
+                Math.abs(diff),
+                diff > 0
+                    ? `ដកបន្ថែមទៅការដ្ឋាន៖ ${proj ? proj.name : ''}`
+                    : `បង្វិលសល់ចូលឃ្លាំងពីការដ្ឋាន៖ ${proj ? proj.name : ''}`
+            );
+        }
+    }
+
+    alloc.qty = newQty;
+    alloc.updatedAt = new Date().toLocaleString('km-KH');
+
+    DataSync.save();
+    closeModal('edit-allocation-modal');
+    refreshAllUI();
+    showToast('បានកែប្រែចំនួន និងធ្វើបច្ចុប្បន្នភាពស្តុក Auto!');
 }
 
-/* ================= SETTINGS & BACKUP ================= */
-function applySettingsUI() {
-  document.getElementById('setCompanyName').value = appData.settings.companyName;
-  document.getElementById('setLowStockLimit').value = appData.settings.lowStockLimit;
-  document.getElementById('setThemeColor').value = appData.settings.theme;
-  document.getElementById('setParticles').value = appData.settings.particles;
-  document.getElementById('setCloudSyncUrl').value = appData.settings.cloudSyncUrl || '';
+/**
+ * លុបសម្ភារៈមួយមុខចេញពីការដ្ឋាន និងបង្វិលចំនួនចូលឃ្លាំងវិញ Auto
+ */
+function deleteAllocationItem(allocId) {
+    const alloc = DataSync.state.allocations.find(a => a.id === allocId);
+    if (!alloc) return;
 
-  applyTheme(appData.settings.theme);
-  toggleParticles(appData.settings.particles);
+    const prod = DataSync.state.products.find(p => p.id === alloc.productId);
+    const proj = DataSync.state.projects.find(p => p.id === alloc.projectId);
+
+    if (!confirm('តើអ្នកចង់លុបសម្ភារៈនេះចេញពីការដ្ឋាន ហើយបង្វិលចំនួនចូលឃ្លាំងវិញមែនទេ?')) return;
+
+    if (prod) {
+        prod.qty = Number(prod.qty) + Number(alloc.qty);
+        DataSync.logMovement(
+            prod.name,
+            'IN',
+            alloc.qty,
+            `បង្វិលចូលឃ្លាំងវិញពីការដ្ឋាន៖ ${proj ? proj.name : ''}`
+        );
+    }
+
+    DataSync.state.allocations = DataSync.state.allocations.filter(a => a.id !== allocId);
+    DataSync.save();
+    refreshAllUI();
+    showToast('បានលុប និងបង្វិលសម្ភារៈចូលឃ្លាំងវិញ Auto!');
 }
 
-function applyTheme(themeClass) {
-  document.body.className = themeClass;
-  appData.settings.theme = themeClass;
+// ==========================================================================
+// 7. SETTINGS & HELPERS
+// ==========================================================================
+function loadSettingsToForm() {
+    document.getElementById('setting-low-stock').value = DataSync.state.settings.lowStockThreshold || 10;
+    document.getElementById('setting-sb-url').value = localStorage.getItem(SUPABASE_STORAGE_KEYS.URL) || '';
+    document.getElementById('setting-sb-key').value = localStorage.getItem(SUPABASE_STORAGE_KEYS.KEY) || '';
 }
 
-function toggleParticles(state) {
-  appData.settings.particles = state;
-  document.getElementById('particleCanvas').style.display = state === 'on' ? 'block' : 'none';
+function saveGeneralSettings() {
+    const limit = Number(document.getElementById('setting-low-stock').value) || 10;
+    DataSync.state.settings.lowStockThreshold = limit;
+    DataSync.save();
+    refreshAllUI();
+    showToast('បានរក្សាទុកការកំណត់កម្រិតស្តុក!');
 }
 
-document.getElementById('settingsForm').addEventListener('submit', (e) => {
-  e.preventDefault();
-  appData.settings.companyName = document.getElementById('setCompanyName').value.trim();
-  appData.settings.lowStockLimit = parseInt(document.getElementById('setLowStockLimit').value, 10) || 5;
-  appData.settings.theme = document.getElementById('setThemeColor').value;
-  appData.settings.particles = document.getElementById('setParticles').value;
-  appData.settings.cloudSyncUrl = document.getElementById('setCloudSyncUrl').value.trim();
-  saveData();
-  alert('ការកំណត់ត្រូវបានរក្សាទុកដោយជោគជ័យ!');
-});
+function saveSupabaseSettings() {
+    const url = document.getElementById('setting-sb-url').value.trim();
+    const key = document.getElementById('setting-sb-key').value.trim();
+    localStorage.setItem(SUPABASE_STORAGE_KEYS.URL, url);
+    localStorage.setItem(SUPABASE_STORAGE_KEYS.KEY, key);
+    initSupabaseClient();
+    DataSync.save();
+    showToast('បានរក្សាទុកការកំណត់ Supabase Cloud!');
+}
 
 function exportBackupJSON() {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appData));
-  const a = document.createElement('a');
-  a.href = dataStr;
-  a.download = `NEON_STOCK_BACKUP_${new Date().toISOString().slice(0,10)}.json`;
-  a.click();
+    const blob = new Blob([JSON.stringify(DataSync.state, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `stock-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
 }
 
-function importBackupJSON(event) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    try {
-      appData = JSON.parse(e.target.result);
-      saveData();
-      applySettingsUI();
-      alert('បញ្ចូលទិន្នន័យបានជោគជ័យ!');
-    } catch (err) {
-      alert('ឯកសារ JSON មិនត្រឹមត្រូវ!');
-    }
-  };
-  reader.readAsText(file);
+function openModal(id) {
+    document.getElementById(id).classList.remove('hidden');
 }
 
-function factoryReset() {
-  if (confirm('តើអ្នកពិតជាចង់លុបទិន្នន័យទាំងអស់ចេញពីប្រព័ន្ធមែនទេ?')) {
-    localStorage.removeItem(STORAGE_KEY);
-    location.reload();
-  }
+function closeModal(id) {
+    document.getElementById(id).classList.add('hidden');
 }
 
-/* ================= PARTICLE BACKGROUND ANIMATION ================= */
-function initParticles() {
-  const canvas = document.getElementById('particleCanvas');
-  const ctx = canvas.getContext('2d');
-  let particles = [];
+function showToast(msg) {
+    const toast = document.getElementById('nlg-toast');
+    toast.textContent = msg;
+    toast.classList.remove('hidden');
+    clearTimeout(window._toastTimer);
+    window._toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+    }, 3200);
+}
 
-  function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-  }
-  window.addEventListener('resize', resize);
-  resize();
-
-  for (let i = 0; i < 65; i++) {
-    particles.push({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      vx: (Math.random() - 0.5) * 0.65,
-      vy: (Math.random() - 0.5) * 0.65,
-      size: Math.random() * 2 + 1
-    });
-  }
-
-  function animate() {
-    if (appData.settings.particles === 'on') {
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      const color = getComputedStyle(document.body).getPropertyValue('--neon-primary').trim() || '#00f3ff';
-
-      particles.forEach((p, idx) => {
-        p.x += p.vx;
-        p.y += p.vy;
-
-        if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
-        if (p.y < 0 || p.y > canvas.height) p.vy *= -1;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-
-        for (let j = idx + 1; j < particles.length; j++) {
-          const p2 = particles[j];
-          const dist = Math.hypot(p.x - p2.x, p.y - p2.y);
-          if (dist < 115) {
-            ctx.beginPath();
-            ctx.moveTo(p.x, p.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.strokeStyle = color;
-            ctx.globalAlpha = 1 - dist / 115;
-            ctx.lineWidth = 0.5;
-            ctx.stroke();
-            ctx.globalAlpha = 1;
-          }
-        }
-      });
-    }
-    requestAnimationFrame(animate);
-  }
-  animate();
+function escapeHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
 }
