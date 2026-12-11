@@ -6,6 +6,16 @@ const SUPABASE_STORAGE_KEYS = {
     URL: 'nlg_supabase_url',
     KEY: 'nlg_supabase_key'
 };
+// ដាក់តម្លៃពិតរបស់ Supabase ចូលទៅក្នុង localStorage
+localStorage.setItem(
+  SUPABASE_STORAGE_KEYS.URL,
+  'https://lggykgivpkqugvvmswcv.supabase.co'
+);
+
+localStorage.setItem(
+  SUPABASE_STORAGE_KEYS.KEY,
+  'lggykgivpkqugvvmswcv'
+);
 
 let supabaseClient = null;
 
